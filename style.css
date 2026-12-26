@@ -37,8 +37,7 @@ body {
 }
 
 #connections-layer line {
-  stroke: #6cf;
-  stroke-opacity: 0.7;
+  stroke-opacity: 0.8;
   stroke-linecap: round;
 }
 
@@ -90,7 +89,6 @@ body {
   pointer-events: none;
 }
 
-/* Режим перемещения: курсор-прицел везде, панорамирование отключено */
 body.placing #viewport,
 body.placing #viewport * {
   cursor: crosshair !important;
@@ -100,34 +98,93 @@ body.placing #viewport.grabbing {
   cursor: crosshair !important;
 }
 
-/* Панель информации */
+/* Большая панель информации */
 #info-panel {
   position: fixed;
   right: 20px;
-  bottom: 20px;
-  width: 320px;
-  background: rgba(20, 20, 40, 0.95);
+  top: 20px;
+  width: 480px;
+  max-height: calc(100vh - 40px);
+  background: rgba(15, 15, 35, 0.97);
   border: 1px solid #3a3a6a;
   border-radius: 12px;
-  padding: 16px;
+  padding: 20px;
   display: none;
   z-index: 100;
-  box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 35px rgba(0, 0, 0, 0.7);
+  overflow-y: auto;
 }
 
-#info-panel h2 { font-size: 18px; margin-bottom: 8px; color: #8cf; }
-#info-panel p { font-size: 14px; line-height: 1.5; }
+#info-panel h2 {
+  font-size: 22px;
+  margin-bottom: 12px;
+  color: #8cf;
+  padding-right: 30px;
+}
 
 #info-close {
   position: absolute;
-  top: 8px; right: 10px;
+  top: 14px;
+  right: 14px;
   background: none;
   border: none;
   color: #8cf;
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
 }
 
+.info-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #2a2a4a;
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.info-tab {
+  padding: 6px 12px;
+  background: #1a1a3a;
+  color: #aac;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 0;
+}
+
+.info-tab:hover { background: #2a2a5a; }
+.info-tab.active { background: #2a2a5a; color: #8cf; border-color: #8cf; }
+
+.info-tab-content { display: none; }
+.info-tab-content.active { display: block; }
+
+.info-tab-content p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #d0d0f0;
+  white-space: pre-wrap;
+}
+
+#info-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+#info-photos img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #3a3a6a;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+#info-photos img:hover { transform: scale(1.05); }
+
+/* Кнопка редактора */
 #editor-toggle {
   position: fixed;
   top: 20px;
@@ -144,6 +201,7 @@ body.placing #viewport.grabbing {
 
 #editor-toggle:hover { background: #3a3a7a; }
 
+/* Панель редактора */
 #editor-panel {
   position: fixed;
   top: 0;
@@ -176,6 +234,7 @@ label {
 
 input[type="text"],
 input[type="number"],
+input[type="color"],
 textarea,
 select {
   width: 100%;
@@ -187,6 +246,12 @@ select {
   color: #e0e0ff;
   font-size: 13px;
   font-family: inherit;
+}
+
+input[type="color"] {
+  height: 36px;
+  padding: 2px;
+  cursor: pointer;
 }
 
 input[type="file"] {
