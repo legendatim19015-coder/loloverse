@@ -1,0 +1,121 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: #050510;
+  font-family: Arial, sans-serif;
+  color: #e0e0ff;
+}
+
+#sidebar {
+  width: 340px;
+  height: 100vh;
+  background: rgba(15, 15, 35, 0.98);
+  border-right: 1px solid #3a3a6a;
+  padding: 16px;
+  overflow-y: auto;
+  z-index: 10;
+}
+
+#sidebar h2 { font-size: 16px; color: #8cf; margin-bottom: 8px; }
+#sidebar h3 { font-size: 13px; color: #aac; margin: 14px 0 6px; }
+.hint { font-size: 11px; color: #889; line-height: 1.4; margin-bottom: 10px; }
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #aac;
+}
+
+input[type="text"], textarea {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  background: #1a1a3a;
+  border: 1px solid #3a3a6a;
+  border-radius: 6px;
+  color: #e0e0ff;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+button {
+  padding: 7px 10px;
+  background: #2a2a5a;
+  color: #8cf;
+  border: 1px solid #3a3a6a;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+button:hover { background: #3a3a7a; }
+
+#e-world-list { margin-bottom: 8px; }
+
+.world-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  background: #1a1a3a;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.world-item:hover { background: #2a2a5a; }
+.world-item.active { border-color: #8cf; background: #2a2a5a; }
+
+.row { display: flex; gap: 6px; }
+.row button { flex: 1; }
+
+hr { border: none; border-top: 1px solid #2a2a4a; margin: 12px 0; }
+
+#canvas {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+#e-world {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+}
+
+#e-img {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+#e-overlay {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+}
+
+#e-overlay polygon {
+  fill: rgba(108, 204, 255, 0.12);
+  stroke: rgba(108, 204, 255, 0.6);
+  stroke-width: 2;
+}
+
+#e-overlay polygon.active {
+  fill: rgba(255, 255, 0, 0.15);
+  stroke: rgba(255, 255, 0, 0.9);
+}
+
+#e-overlay circle {
+  fill: #ff0;
+  stroke: #000;
+  stroke-width: 1;
+}
