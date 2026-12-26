@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Редактор областей карты</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <div id="sidebar">
+    <h2>Редактор карты</h2>
+    <p class="hint">Кликни по карте, чтобы добавить вершину контура выбранного мира. Контур замкнётся сам.</p>
+
+    <label>Картинка карты
+      <input type="text" id="e-image" placeholder="img/map.png">
+    </label>
+    <button id="e-load-image">Загрузить картинку</button>
+
+    <h3>Миры</h3>
+    <div id="e-world-list"></div>
+    <button id="e-add-world">+ Новый мир</button>
+
+    <div id="e-world-form" style="display:none;">
+      <label>Название <input type="text" id="e-name"></label>
+      <label>Описание <textarea id="e-desc" rows="2"></textarea></label>
+      <label>Сюжет <textarea id="e-plot" rows="2"></textarea></label>
+      <label>Персонажи <textarea id="e-chars" rows="2"></textarea></label>
+      <label>Фото (URL построчно) <textarea id="e-photos" rows="2"></textarea></label>
+      <div class="row">
+        <button id="e-clear-points">Очистить контур</button>
+        <button id="e-delete-world">Удалить мир</button>
+      </div>
+    </div>
+
+    <hr>
+    <button id="e-export">💾 Экспорт hotspots.js</button>
+    <p class="hint">Файл скачается — положи его в папку сайта вместо старого hotspots.js</p>
+  </div>
+
+  <div id="canvas">
+    <div id="e-world">
+      <img id="e-img" src="" alt="">
+      <svg id="e-overlay" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+  </div>
+
+  <script src="hotspots.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
