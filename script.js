@@ -1,4 +1,6 @@
 // === ДАННЫЕ ===
+const FALLBACK_SHAPE = "M100,10 C150,10 190,50 190,100 C190,150 150,190 100,190 C50,190 10,150 10,100 C10,50 50,10 100,10 Z";
+
 const DEFAULT_POINTS = [
   {
     id: "lololoshka",
@@ -7,7 +9,7 @@ const DEFAULT_POINTS = [
     w: 180, h: 180,
     title: "Лололошка",
     desc: "Главный герой вселенной.",
-    shape: "M100,10 C150,10 190,50 190,100 C190,150 150,190 100,190 C50,190 10,150 10,100 C10,50 50,10 100,10 Z"
+    shape: FALLBACK_SHAPE
   }
 ];
 
@@ -17,6 +19,7 @@ let points = loadPoints();
 let connections = loadConnections();
 let selectedId = null;
 let editorOpen = false;
+let placingPointId = null;
 
 const map = document.getElementById("map");
 const viewport = document.getElementById("viewport");
@@ -30,7 +33,19 @@ const infoClose = document.getElementById("info-close");
 // === ЗАГРУЗКА / СОХРАНЕНИЕ ===
 function loadPoints() {
   const saved = localStorage.getItem("lololoshka-points");
-  if (saved) { try { return JSON.parse(saved); } catch (e) {} }
+  if (saved) {
+    try {
+      const arr = JSON.parse(saved);
+      if (Array.isArray(arr)) {
+        return arr.map(p => ({
+          ...p,
+          shape: p.shape || FALLBACK_SHAPE,
+          w: p.w || 160,
+          h: p.h || 160
+        }));
+      }
+    } catch (e) {}
+  }
   return JSON.parse(JSON.stringify(DEFAULT_POINTS));
 }
 
@@ -76,7 +91,7 @@ function renderConnections() {
       const my = (y1 + y2) / 2;
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", mx);
-      text.setAttribute("y", my - 8);
+      text.setAttribute("y", my - 12);
       text.textContent = c.label;
       connectionsLayer.appendChild(text);
     }
@@ -95,11 +110,13 @@ function renderPoints() {
     el.dataset.id = p.id;
 
     const clipId = "clip-" + p.id + "-" + i;
+    const shape = p.shape || FALLBACK_SHAPE;
+
     el.innerHTML = `
       <svg viewBox="0 0 200 200">
         <defs>
           <clipPath id="${clipId}">
-            <path d="${p.shape}" />
+            <path d="${shape}" />
           </clipPath>
         </defs>
         <image href="${p.img}" width="200" height="200"
@@ -108,19 +125,13 @@ function renderPoints() {
       </svg>
     `;
 
-    el.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      if (editorOpen) {
-        selectPoint(p.id);
-        startDragPoint(e, p.id);
-      }
-    });
-
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!editorOpen) {
         showInfo(p);
+        return;
       }
+      selectPoint(p.id);
     });
 
     pointsLayer.appendChild(el);
@@ -137,79 +148,46 @@ infoClose.addEventListener("click", () => {
   infoPanel.style.display = "none";
 });
 
-// === ПЕРЕТАСКИВАНИЕ ТОЧЕК ===
-let dragPointId = null;
-let dragOffsetX = 0, dragOffsetY = 0;
-let dragMoved = false;
-
-function startDragPoint(e, id) {
-  const p = points.find(x => x.id === id);
-  if (!p) return;
-
-  dragPointId = id;
-  dragMoved = false;
+// === ПЕРЕМЕЩЕНИЕ МИРА КЛИКОМ ПО КАРТЕ ===
+function placeSelectedAt(clientX, clientY) {
+  if (!placingPointId) return false;
+  const p = points.find(x => x.id === placingPointId);
+  if (!p) return false;
 
   const mapRect = map.getBoundingClientRect();
-  const mouseMapX = (e.clientX - mapRect.left) / scale;
-  const mouseMapY = (e.clientY - mapRect.top) / scale;
+  const mapX = (clientX - mapRect.left) / scale;
+  const mapY = (clientY - mapRect.top) / scale;
 
-  dragOffsetX = mouseMapX - p.x;
-  dragOffsetY = mouseMapY - p.y;
+  p.x = Math.round(mapX - p.w / 2);
+  p.y = Math.round(mapY - p.h / 2);
 
-  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
-  if (el) {
-    el.classList.add("dragging");
-    try { el.setPointerCapture(e.pointerId); } catch (err) {}
-  }
+  const fx = document.getElementById("f-x");
+  const fy = document.getElementById("f-y");
+  if (fx) fx.value = p.x;
+  if (fy) fy.value = p.y;
 
-  document.addEventListener("pointermove", onDragPointMove);
-  document.addEventListener("pointerup", onDragPointUp);
+  placingPointId = null;
+  document.body.classList.remove("placing");
+  saveAll();
+  renderAll();
+  renderPointList();
+  return true;
 }
 
-function onDragPointMove(e) {
-  if (!dragPointId) return;
-  const p = points.find(x => x.id === dragPointId);
-  if (!p) return;
+let wasPanning = false;
 
-  const mapRect = map.getBoundingClientRect();
-  const mouseMapX = (e.clientX - mapRect.left) / scale;
-  const mouseMapY = (e.clientY - mapRect.top) / scale;
-
-  p.x = Math.round(mouseMapX - dragOffsetX);
-  p.y = Math.round(mouseMapY - dragOffsetY);
-  dragMoved = true;
-
-  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
-  if (el) {
-    el.style.left = p.x + "px";
-    el.style.top = p.y + "px";
+viewport.addEventListener("click", (e) => {
+  if (wasPanning) { wasPanning = false; return; }
+  if (e.target.closest(".point")) return;
+  if (placingPointId) {
+    placeSelectedAt(e.clientX, e.clientY);
   }
-  renderConnections();
-
-  if (selectedId === p.id) {
-    const fx = document.getElementById("f-x");
-    const fy = document.getElementById("f-y");
-    if (fx) fx.value = p.x;
-    if (fy) fy.value = p.y;
-  }
-}
-
-function onDragPointUp() {
-  if (dragPointId) {
-    const el = pointsLayer.querySelector(`[data-id="${dragPointId}"]`);
-    if (el) el.classList.remove("dragging");
-  }
-  if (dragPointId && dragMoved) {
-    saveAll();
-  }
-  dragPointId = null;
-  document.removeEventListener("pointermove", onDragPointMove);
-  document.removeEventListener("pointerup", onDragPointUp);
-}
+});
 
 // === ЗУМ И ПЕРЕТАСКИВАНИЕ КАРТЫ ===
 let scale = 1, tx = 0, ty = 0;
 let isPanning = false, panStartX = 0, panStartY = 0;
+let panMoved = false;
 
 function applyTransform() {
   map.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
@@ -218,6 +196,7 @@ function applyTransform() {
 viewport.addEventListener("mousedown", (e) => {
   if (e.target.closest(".point")) return;
   isPanning = true;
+  panMoved = false;
   viewport.classList.add("grabbing");
   panStartX = e.clientX - tx;
   panStartY = e.clientY - ty;
@@ -225,12 +204,16 @@ viewport.addEventListener("mousedown", (e) => {
 
 window.addEventListener("mousemove", (e) => {
   if (!isPanning) return;
-  tx = e.clientX - panStartX;
-  ty = e.clientY - panStartY;
+  const newTx = e.clientX - panStartX;
+  const newTy = e.clientY - panStartY;
+  if (newTx !== tx || newTy !== ty) panMoved = true;
+  tx = newTx;
+  ty = newTy;
   applyTransform();
 });
 
 window.addEventListener("mouseup", () => {
+  if (isPanning && panMoved) wasPanning = true;
   isPanning = false;
   viewport.classList.remove("grabbing");
 });
@@ -271,6 +254,7 @@ const fY = document.getElementById("f-y");
 const fShape = document.getElementById("f-shape");
 const savePointBtn = document.getElementById("save-point");
 const deletePointBtn = document.getElementById("delete-point");
+const movePointBtn = document.getElementById("move-point");
 
 const cFrom = document.getElementById("c-from");
 const cTo = document.getElementById("c-to");
@@ -284,6 +268,8 @@ editorToggle.addEventListener("click", () => {
   editorToggle.textContent = editorOpen ? "✕ Закрыть" : "✎ Редактор";
   if (!editorOpen) {
     selectedId = null;
+    placingPointId = null;
+    document.body.classList.remove("placing");
     pointForm.style.display = "none";
     renderPoints();
   }
@@ -346,6 +332,8 @@ function fillSelects() {
 
 function selectPoint(id) {
   selectedId = id;
+  placingPointId = null;
+  document.body.classList.remove("placing");
   const p = points.find(x => x.id === id);
   if (!p) return;
 
@@ -356,12 +344,18 @@ function selectPoint(id) {
   fH.value = p.h;
   fX.value = p.x;
   fY.value = p.y;
-  fShape.value = p.shape;
+  fShape.value = p.shape || FALLBACK_SHAPE;
 
   pointForm.style.display = "block";
   renderPointList();
   renderPoints();
 }
+
+movePointBtn.addEventListener("click", () => {
+  if (!selectedId) return;
+  placingPointId = selectedId;
+  document.body.classList.add("placing");
+});
 
 addPointBtn.addEventListener("click", () => {
   const id = "point-" + Date.now();
@@ -372,7 +366,7 @@ addPointBtn.addEventListener("click", () => {
     w: 160, h: 160,
     title: "Новый мир",
     desc: "Описание...",
-    shape: "M100,10 C150,10 190,50 190,100 C190,150 150,190 100,190 C50,190 10,150 10,100 C10,50 50,10 100,10 Z"
+    shape: FALLBACK_SHAPE
   };
   points.push(newPoint);
   saveAll();
@@ -389,11 +383,11 @@ savePointBtn.addEventListener("click", () => {
   p.title = fTitle.value;
   p.desc = fDesc.value;
   p.img = fImg.value;
-  p.w = Number(fW.value);
-  p.h = Number(fH.value);
-  p.x = Number(fX.value);
-  p.y = Number(fY.value);
-  p.shape = fShape.value;
+  p.w = Number(fW.value) || 160;
+  p.h = Number(fH.value) || 160;
+  p.x = Number(fX.value) || 0;
+  p.y = Number(fY.value) || 0;
+  p.shape = fShape.value || FALLBACK_SHAPE;
 
   saveAll();
   renderAll();
@@ -412,6 +406,10 @@ function deletePoint(id) {
   if (selectedId === id) {
     selectedId = null;
     pointForm.style.display = "none";
+  }
+  if (placingPointId === id) {
+    placingPointId = null;
+    document.body.classList.remove("placing");
   }
   saveAll();
   renderAll();
@@ -484,7 +482,13 @@ document.getElementById("import-file").addEventListener("change", (e) => {
     try {
       const data = JSON.parse(reader.result);
       if (data.points && Array.isArray(data.points)) {
-        points = data.points;
+        points = data.points.map(p => ({
+          ...p,
+          id: p.id || ("point-" + Math.random().toString(36).slice(2)),
+          shape: p.shape || FALLBACK_SHAPE,
+          w: p.w || 160,
+          h: p.h || 160
+        }));
         connections = Array.isArray(data.connections) ? data.connections : [];
         saveAll();
         renderAll();
@@ -492,6 +496,8 @@ document.getElementById("import-file").addEventListener("change", (e) => {
         renderConnectionList();
         fillSelects();
         selectedId = null;
+        placingPointId = null;
+        document.body.classList.remove("placing");
         pointForm.style.display = "none";
       } else {
         alert("Неверный формат JSON");
