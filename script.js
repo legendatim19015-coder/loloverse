@@ -1,5 +1,11 @@
 // === ДАННЫЕ ===
 const FALLBACK_SHAPE = "M100,10 C150,10 190,50 190,100 C190,150 150,190 100,190 C50,190 10,150 10,100 C10,50 50,10 100,10 Z";
+const FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+     <rect width="200" height="200" fill="#2a2a5a"/>
+     <text x="100" y="105" font-size="16" fill="#8cf" text-anchor="middle" font-family="Arial">?</text>
+   </svg>`
+);
 
 const DEFAULT_POINTS = [
   {
@@ -19,7 +25,10 @@ let points = loadPoints();
 let connections = loadConnections();
 let selectedId = null;
 let editorOpen = false;
-let placingPointId = null;
+let placingPointId = null; // мир, который ждёт клика по карте
+let dragPointId = null;    // мир, который сейчас перетаскивают
+let dragOffsetX = 0, dragOffsetY = 0;
+let dragMoved = false;
 
 const map = document.getElementById("map");
 const viewport = document.getElementById("viewport");
@@ -41,7 +50,8 @@ function loadPoints() {
           ...p,
           shape: p.shape || FALLBACK_SHAPE,
           w: p.w || 160,
-          h: p.h || 160
+          h: p.h || 160,
+          img: p.img || FALLBACK_IMG
         }));
       }
     } catch (e) {}
@@ -91,7 +101,7 @@ function renderConnections() {
       const my = (y1 + y2) / 2;
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", mx);
-      text.setAttribute("y", my - 12);
+      text.setAttribute("y", my - 14);
       text.textContent = c.label;
       connectionsLayer.appendChild(text);
     }
@@ -111,6 +121,7 @@ function renderPoints() {
 
     const clipId = "clip-" + p.id + "-" + i;
     const shape = p.shape || FALLBACK_SHAPE;
+    const imgSrc = p.img || FALLBACK_IMG;
 
     el.innerHTML = `
       <svg viewBox="0 0 200 200">
@@ -119,11 +130,22 @@ function renderPoints() {
             <path d="${shape}" />
           </clipPath>
         </defs>
-        <image href="${p.img}" width="200" height="200"
+        <image href="${imgSrc}" width="200" height="200"
                preserveAspectRatio="xMidYMid slice"
                clip-path="url(#${clipId})" />
       </svg>
     `;
+
+    // Перетаскивание и клик через pointer-события
+    el.addEventListener("pointerdown", (e) => {
+      if (!editorOpen) return;
+      e.stopPropagation();
+      // Если активен режим «Переместить кликом» — не начинаем drag
+      if (placingPointId) return;
+
+      selectPoint(p.id);
+      startDragPoint(e, p.id);
+    });
 
     el.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -131,7 +153,12 @@ function renderPoints() {
         showInfo(p);
         return;
       }
-      selectPoint(p.id);
+      // Клик без движения: просто выбираем (уже выбрано в pointerdown)
+      // Если был режим перемещения — сбрасываем
+      if (placingPointId) {
+        placingPointId = null;
+        document.body.classList.remove("placing");
+      }
     });
 
     pointsLayer.appendChild(el);
@@ -147,6 +174,76 @@ function showInfo(p) {
 infoClose.addEventListener("click", () => {
   infoPanel.style.display = "none";
 });
+
+// === ПЕРЕТАСКИВАНИЕ ТОЧЕК ===
+function startDragPoint(e, id) {
+  const p = points.find(x => x.id === id);
+  if (!p) return;
+
+  dragPointId = id;
+  dragMoved = false;
+
+  const mapRect = map.getBoundingClientRect();
+  const mouseMapX = (e.clientX - mapRect.left) / scale;
+  const mouseMapY = (e.clientY - mapRect.top) / scale;
+
+  dragOffsetX = mouseMapX - p.x;
+  dragOffsetY = mouseMapY - p.y;
+
+  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
+  if (el) {
+    el.classList.add("dragging");
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  document.addEventListener("pointermove", onDragPointMove);
+  document.addEventListener("pointerup", onDragPointUp);
+}
+
+function onDragPointMove(e) {
+  if (!dragPointId) return;
+  const p = points.find(x => x.id === dragPointId);
+  if (!p) return;
+
+  const mapRect = map.getBoundingClientRect();
+  const mouseMapX = (e.clientX - mapRect.left) / scale;
+  const mouseMapY = (e.clientY - mapRect.top) / scale;
+
+  const newX = Math.round(mouseMapX - dragOffsetX);
+  const newY = Math.round(mouseMapY - dragOffsetY);
+
+  if (newX !== p.x || newY !== p.y) dragMoved = true;
+
+  p.x = newX;
+  p.y = newY;
+
+  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
+  if (el) {
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+  }
+  renderConnections();
+
+  if (selectedId === p.id) {
+    const fx = document.getElementById("f-x");
+    const fy = document.getElementById("f-y");
+    if (fx) fx.value = p.x;
+    if (fy) fy.value = p.y;
+  }
+}
+
+function onDragPointUp() {
+  if (dragPointId) {
+    const el = pointsLayer.querySelector(`[data-id="${dragPointId}"]`);
+    if (el) el.classList.remove("dragging");
+  }
+  if (dragPointId && dragMoved) {
+    saveAll();
+  }
+  dragPointId = null;
+  document.removeEventListener("pointermove", onDragPointMove);
+  document.removeEventListener("pointerup", onDragPointUp);
+}
 
 // === ПЕРЕМЕЩЕНИЕ МИРА КЛИКОМ ПО КАРТЕ ===
 function placeSelectedAt(clientX, clientY) {
@@ -170,14 +267,15 @@ function placeSelectedAt(clientX, clientY) {
   document.body.classList.remove("placing");
   saveAll();
   renderAll();
-  renderPointList();
   return true;
 }
 
 let wasPanning = false;
 
 viewport.addEventListener("click", (e) => {
-  if (wasPanning) { wasPanning = false; return; }
+  const wasPan = wasPanning;
+  wasPanning = false; // сбрасываем всегда
+  if (wasPan) return;
   if (e.target.closest(".point")) return;
   if (placingPointId) {
     placeSelectedAt(e.clientX, e.clientY);
@@ -195,6 +293,7 @@ function applyTransform() {
 
 viewport.addEventListener("mousedown", (e) => {
   if (e.target.closest(".point")) return;
+  if (placingPointId) return; // в режиме перемещения панорамирование отключено
   isPanning = true;
   panMoved = false;
   viewport.classList.add("grabbing");
@@ -302,9 +401,10 @@ function renderConnectionList() {
   connections.forEach(c => {
     const from = points.find(p => p.id === c.from);
     const to = points.find(p => p.id === c.to);
+    if (!from || !to) return;
     const item = document.createElement("div");
     item.className = "connection-item";
-    item.innerHTML = `<span>${from?.title || "?"} → ${to?.title || "?"}${c.label ? " (" + c.label + ")" : ""}</span>
+    item.innerHTML = `<span>${from.title || "?"} → ${to.title || "?"}${c.label ? " (" + c.label + ")" : ""}</span>
       <button class="del" data-del="${c.id}">✕</button>`;
     item.querySelector(".del").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -361,7 +461,7 @@ addPointBtn.addEventListener("click", () => {
   const id = "point-" + Date.now();
   const newPoint = {
     id,
-    img: "img/placeholder.png",
+    img: FALLBACK_IMG,
     x: 300, y: 300,
     w: 160, h: 160,
     title: "Новый мир",
@@ -382,7 +482,7 @@ savePointBtn.addEventListener("click", () => {
 
   p.title = fTitle.value;
   p.desc = fDesc.value;
-  p.img = fImg.value;
+  p.img = fImg.value || FALLBACK_IMG;
   p.w = Number(fW.value) || 160;
   p.h = Number(fH.value) || 160;
   p.x = Number(fX.value) || 0;
@@ -487,9 +587,12 @@ document.getElementById("import-file").addEventListener("change", (e) => {
           id: p.id || ("point-" + Math.random().toString(36).slice(2)),
           shape: p.shape || FALLBACK_SHAPE,
           w: p.w || 160,
-          h: p.h || 160
+          h: p.h || 160,
+          img: p.img || FALLBACK_IMG
         }));
-        connections = Array.isArray(data.connections) ? data.connections : [];
+        const ids = new Set(points.map(p => p.id));
+        connections = (Array.isArray(data.connections) ? data.connections : [])
+          .filter(c => ids.has(c.from) && ids.has(c.to));
         saveAll();
         renderAll();
         renderPointList();
