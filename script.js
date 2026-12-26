@@ -11,11 +11,18 @@ const DEFAULT_POINTS = [
   }
 ];
 
+const DEFAULT_CONNECTIONS = [];
+
 let points = loadPoints();
+let connections = loadConnections();
 let selectedId = null;
+let selectedConnectionId = null;
+let editorOpen = false;
 
 const map = document.getElementById("map");
 const viewport = document.getElementById("viewport");
+const pointsLayer = document.getElementById("points-layer");
+const connectionsLayer = document.getElementById("connections-layer");
 const infoPanel = document.getElementById("info-panel");
 const infoTitle = document.getElementById("info-title");
 const infoDesc = document.getElementById("info-desc");
@@ -23,20 +30,64 @@ const infoClose = document.getElementById("info-close");
 
 // === ЗАГРУЗКА / СОХРАНЕНИЕ ===
 function loadPoints() {
-  const saved = localStorage.getItem("lololoshka-map");
-  if (saved) {
-    try { return JSON.parse(saved); } catch (e) {}
-  }
+  const saved = localStorage.getItem("lololoshka-points");
+  if (saved) { try { return JSON.parse(saved); } catch (e) {} }
   return JSON.parse(JSON.stringify(DEFAULT_POINTS));
 }
 
-function savePoints() {
-  localStorage.setItem("lololoshka-map", JSON.stringify(points));
+function loadConnections() {
+  const saved = localStorage.getItem("lololoshka-connections");
+  if (saved) { try { return JSON.parse(saved); } catch (e) {} }
+  return JSON.parse(JSON.stringify(DEFAULT_CONNECTIONS));
 }
 
-// === ОТРИСОВКА ТОЧЕК ===
+function saveAll() {
+  localStorage.setItem("lololoshka-points", JSON.stringify(points));
+  localStorage.setItem("lololoshka-connections", JSON.stringify(connections));
+}
+
+// === ОТРИСОВКА ===
+function renderAll() {
+  renderConnections();
+  renderPoints();
+}
+
+function renderConnections() {
+  connectionsLayer.innerHTML = "";
+  connections.forEach(c => {
+    const from = points.find(p => p.id === c.from);
+    const to = points.find(p => p.id === c.to);
+    if (!from || !to) return;
+
+    // Центры точек
+    const x1 = from.x + from.w / 2;
+    const y1 = from.y + from.h / 2;
+    const x2 = to.x + to.w / 2;
+    const y2 = to.y + to.h / 2;
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    line.setAttribute("stroke-width", c.width || 2);
+    connectionsLayer.appendChild(line);
+
+    // Подпись по центру линии
+    if (c.label) {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("x", mx);
+      text.setAttribute("y", my - 8);
+      text.textContent = c.label;
+      connectionsLayer.appendChild(text);
+    }
+  });
+}
+
 function renderPoints() {
-  map.innerHTML = "";
+  pointsLayer.innerHTML = "";
   points.forEach((p, i) => {
     const el = document.createElement("div");
     el.className = "point" + (p.id === selectedId ? " selected" : "");
@@ -60,6 +111,13 @@ function renderPoints() {
       </svg>
     `;
 
+    // Клик — выбор или показ информации
+    el.addEventListener("mousedown", (e) => {
+      if (!editorOpen) return;
+      e.stopPropagation();
+      startDragPoint(e, p.id);
+    });
+
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       if (editorOpen) {
@@ -69,7 +127,7 @@ function renderPoints() {
       }
     });
 
-    map.appendChild(el);
+    pointsLayer.appendChild(el);
   });
 }
 
@@ -83,9 +141,70 @@ infoClose.addEventListener("click", () => {
   infoPanel.style.display = "none";
 });
 
-// === ЗУМ И ПЕРЕТАСКИВАНИЕ ===
+// === ПЕРЕТАСКИВАНИЕ ТОЧЕК (в редакторе) ===
+let dragPointId = null;
+let dragOffsetX = 0, dragOffsetY = 0;
+let dragMoved = false;
+
+function startDragPoint(e, id) {
+  const p = points.find(x => x.id === id);
+  if (!p) return;
+
+  dragPointId = id;
+  dragMoved = false;
+
+  // Переводим координаты курсора в координаты карты (с учётом зума и сдвига)
+  const mapRect = map.getBoundingClientRect();
+  const mouseMapX = (e.clientX - mapRect.left) / scale;
+  const mouseMapY = (e.clientY - mapRect.top) / scale;
+
+  dragOffsetX = mouseMapX - p.x;
+  dragOffsetY = mouseMapY - p.y;
+
+  document.addEventListener("mousemove", onDragPointMove);
+  document.addEventListener("mouseup", onDragPointUp);
+}
+
+function onDragPointMove(e) {
+  if (!dragPointId) return;
+  const p = points.find(x => x.id === dragPointId);
+  if (!p) return;
+
+  const mapRect = map.getBoundingClientRect();
+  const mouseMapX = (e.clientX - mapRect.left) / scale;
+  const mouseMapY = (e.clientY - mapRect.top) / scale;
+
+  p.x = Math.round(mouseMapX - dragOffsetX);
+  p.y = Math.round(mouseMapY - dragOffsetY);
+  dragMoved = true;
+
+  // Перерисовываем точки и связи
+  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
+  if (el) {
+    el.style.left = p.x + "px";
+    el.style.top = p.y + "px";
+  }
+  renderConnections();
+
+  // Обновляем поля формы, если выбрана
+  if (selectedId === p.id) {
+    document.getElementById("f-x").value = p.x;
+    document.getElementById("f-y").value = p.y;
+  }
+}
+
+function onDragPointUp() {
+  if (dragPointId && dragMoved) {
+    saveAll();
+  }
+  dragPointId = null;
+  document.removeEventListener("mousemove", onDragPointMove);
+  document.removeEventListener("mouseup", onDragPointUp);
+}
+
+// === ЗУМ И ПЕРЕТАСКИВАНИЕ КАРТЫ ===
 let scale = 1, tx = 0, ty = 0;
-let isDragging = false, startX = 0, startY = 0;
+let isPanning = false, panStartX = 0, panStartY = 0;
 
 function applyTransform() {
   map.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
@@ -93,21 +212,21 @@ function applyTransform() {
 
 viewport.addEventListener("mousedown", (e) => {
   if (e.target.closest(".point")) return;
-  isDragging = true;
+  isPanning = true;
   viewport.classList.add("grabbing");
-  startX = e.clientX - tx;
-  startY = e.clientY - ty;
+  panStartX = e.clientX - tx;
+  panStartY = e.clientY - ty;
 });
 
 window.addEventListener("mousemove", (e) => {
-  if (!isDragging) return;
-  tx = e.clientX - startX;
-  ty = e.clientY - startY;
+  if (!isPanning) return;
+  tx = e.clientX - panStartX;
+  ty = e.clientY - panStartY;
   applyTransform();
 });
 
 window.addEventListener("mouseup", () => {
-  isDragging = false;
+  isPanning = false;
   viewport.classList.remove("grabbing");
 });
 
@@ -129,10 +248,10 @@ viewport.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // === РЕДАКТОР ===
-let editorOpen = false;
 const editorToggle = document.getElementById("editor-toggle");
 const editorPanel = document.getElementById("editor-panel");
 const pointList = document.getElementById("point-list");
+const connectionList = document.getElementById("connection-list");
 const pointForm = document.getElementById("point-form");
 const addPointBtn = document.getElementById("add-point");
 
@@ -140,13 +259,17 @@ const fTitle = document.getElementById("f-title");
 const fDesc = document.getElementById("f-desc");
 const fImg = document.getElementById("f-img");
 const fFile = document.getElementById("f-file");
-const fX = document.getElementById("f-x");
-const fY = document.getElementById("f-y");
 const fW = document.getElementById("f-w");
 const fH = document.getElementById("f-h");
 const fShape = document.getElementById("f-shape");
 const savePointBtn = document.getElementById("save-point");
 const deletePointBtn = document.getElementById("delete-point");
+
+const cFrom = document.getElementById("c-from");
+const cTo = document.getElementById("c-to");
+const cLabel = document.getElementById("c-label");
+const cWidth = document.getElementById("c-width");
+const addConnectionBtn = document.getElementById("add-connection");
 
 editorToggle.addEventListener("click", () => {
   editorOpen = !editorOpen;
@@ -158,6 +281,8 @@ editorToggle.addEventListener("click", () => {
     renderPoints();
   }
   renderPointList();
+  renderConnectionList();
+  fillSelects();
 });
 
 function renderPointList() {
@@ -165,9 +290,50 @@ function renderPointList() {
   points.forEach(p => {
     const item = document.createElement("div");
     item.className = "point-item" + (p.id === selectedId ? " active" : "");
-    item.innerHTML = `<span>${p.title || "Без названия"}</span>`;
-    item.addEventListener("click", () => selectPoint(p.id));
+    item.innerHTML = `<span>${p.title || "Без названия"}</span>
+      <button class="del" data-del="${p.id}">✕</button>`;
+    item.addEventListener("click", (e) => {
+      if (e.target.classList.contains("del")) return;
+      selectPoint(p.id);
+    });
+    item.querySelector(".del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      deletePoint(p.id);
+    });
     pointList.appendChild(item);
+  });
+}
+
+function renderConnectionList() {
+  connectionList.innerHTML = "";
+  connections.forEach(c => {
+    const from = points.find(p => p.id === c.from);
+    const to = points.find(p => p.id === c.to);
+    const item = document.createElement("div");
+    item.className = "connection-item";
+    item.innerHTML = `<span>${from?.title || "?"} → ${to?.title || "?"}${c.label ? " (" + c.label + ")" : ""}</span>
+      <button class="del" data-del="${c.id}">✕</button>`;
+    item.querySelector(".del").addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteConnection(c.id);
+    });
+    connectionList.appendChild(item);
+  });
+}
+
+function fillSelects() {
+  cFrom.innerHTML = "";
+  cTo.innerHTML = "";
+  points.forEach(p => {
+    const o1 = document.createElement("option");
+    o1.value = p.id;
+    o1.textContent = p.title || p.id;
+    cFrom.appendChild(o1);
+
+    const o2 = document.createElement("option");
+    o2.value = p.id;
+    o2.textContent = p.title || p.id;
+    cTo.appendChild(o2);
   });
 }
 
@@ -179,8 +345,6 @@ function selectPoint(id) {
   fTitle.value = p.title;
   fDesc.value = p.desc;
   fImg.value = p.img;
-  fX.value = p.x;
-  fY.value = p.y;
   fW.value = p.w;
   fH.value = p.h;
   fShape.value = p.shape;
@@ -197,14 +361,15 @@ addPointBtn.addEventListener("click", () => {
     img: "img/placeholder.png",
     x: 300, y: 300,
     w: 160, h: 160,
-    title: "Новая точка",
+    title: "Новый мир",
     desc: "Описание...",
     shape: "M100,10 C150,10 190,50 190,100 C190,150 150,190 100,190 C50,190 10,150 10,100 C10,50 50,10 100,10 Z"
   };
   points.push(newPoint);
-  savePoints();
-  renderPoints();
+  saveAll();
+  renderAll();
   renderPointList();
+  fillSelects();
   selectPoint(id);
 });
 
@@ -215,27 +380,35 @@ savePointBtn.addEventListener("click", () => {
   p.title = fTitle.value;
   p.desc = fDesc.value;
   p.img = fImg.value;
-  p.x = Number(fX.value);
-  p.y = Number(fY.value);
   p.w = Number(fW.value);
   p.h = Number(fH.value);
   p.shape = fShape.value;
 
-  savePoints();
-  renderPoints();
+  saveAll();
+  renderAll();
   renderPointList();
+  fillSelects();
 });
 
 deletePointBtn.addEventListener("click", () => {
-  points = points.filter(x => x.id !== selectedId);
-  selectedId = null;
-  pointForm.style.display = "none";
-  savePoints();
-  renderPoints();
-  renderPointList();
+  if (!selectedId) return;
+  deletePoint(selectedId);
 });
 
-// Загрузка файла как картинки (в base64, чтобы сохранялось в localStorage)
+function deletePoint(id) {
+  points = points.filter(x => x.id !== id);
+  connections = connections.filter(c => c.from !== id && c.to !== id);
+  if (selectedId === id) {
+    selectedId = null;
+    pointForm.style.display = "none";
+  }
+  saveAll();
+  renderAll();
+  renderPointList();
+  renderConnectionList();
+  fillSelects();
+}
+
 fFile.addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -246,13 +419,44 @@ fFile.addEventListener("change", (e) => {
   reader.readAsDataURL(file);
 });
 
+// === СВЯЗИ ===
+addConnectionBtn.addEventListener("click", () => {
+  const from = cFrom.value;
+  const to = cTo.value;
+  if (!from || !to || from === to) {
+    alert("Выбери два разных мира");
+    return;
+  }
+
+  connections.push({
+    id: "conn-" + Date.now(),
+    from,
+    to,
+    label: cLabel.value,
+    width: Math.min(Math.max(Number(cWidth.value) || 2, 1), 10)
+  });
+
+  cLabel.value = "";
+  saveAll();
+  renderConnections();
+  renderConnectionList();
+});
+
+function deleteConnection(id) {
+  connections = connections.filter(c => c.id !== id);
+  saveAll();
+  renderConnections();
+  renderConnectionList();
+}
+
 // === ЭКСПОРТ / ИМПОРТ JSON ===
 document.getElementById("export-json").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(points, null, 2)], { type: "application/json" });
+  const data = { points, connections };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "map-points.json";
+  a.download = "lololoshka-map.json";
   a.click();
   URL.revokeObjectURL(url);
 });
@@ -268,11 +472,14 @@ document.getElementById("import-file").addEventListener("change", (e) => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      if (Array.isArray(data)) {
-        points = data;
-        savePoints();
-        renderPoints();
+      if (data.points && Array.isArray(data.points)) {
+        points = data.points;
+        connections = Array.isArray(data.connections) ? data.connections : [];
+        saveAll();
+        renderAll();
         renderPointList();
+        renderConnectionList();
+        fillSelects();
         selectedId = null;
         pointForm.style.display = "none";
       } else {
@@ -286,6 +493,8 @@ document.getElementById("import-file").addEventListener("change", (e) => {
 });
 
 // === СТАРТ ===
-renderPoints();
+renderAll();
 renderPointList();
+renderConnectionList();
+fillSelects();
 applyTransform();
