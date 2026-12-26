@@ -2,7 +2,7 @@
 
 body {
   overflow: hidden;
-  background: #0b0b1a;
+  background: #050510;
   font-family: Arial, sans-serif;
   color: #e0e0ff;
 }
@@ -17,93 +17,45 @@ body {
 
 #viewport.grabbing { cursor: grabbing; }
 
-#map {
+#world {
   position: absolute;
   top: 0; left: 0;
-  width: 3000px;
-  height: 2000px;
-  background: radial-gradient(circle at 50% 50%, #1a1a3a, #050510);
   transform-origin: 0 0;
   will-change: transform;
 }
 
-#connections-layer {
-  position: absolute;
-  top: 0; left: 0;
-  width: 3000px;
-  height: 2000px;
-  pointer-events: none;
-  z-index: 1;
-}
-
-#connections-layer line {
-  stroke-opacity: 0.8;
-  stroke-linecap: round;
-}
-
-#connections-layer text {
-  fill: #cce;
-  font-size: 16px;
-  font-family: Arial, sans-serif;
-  text-anchor: middle;
-  paint-order: stroke;
-  stroke: #0b0b1a;
-  stroke-width: 4px;
-  stroke-linejoin: round;
-}
-
-#points-layer {
-  position: absolute;
-  top: 0; left: 0;
-  width: 3000px;
-  height: 2000px;
-  z-index: 2;
-}
-
-.point {
-  position: absolute;
-  cursor: pointer;
-  transition: filter 0.2s;
-  user-select: none;
-  touch-action: none;
-}
-
-.point:hover {
-  filter: drop-shadow(0 0 12px #6cf) brightness(1.15);
-}
-
-.point.selected {
-  filter: drop-shadow(0 0 16px #ff0) brightness(1.2);
-}
-
-.point.dragging {
-  filter: drop-shadow(0 0 18px #ff0) brightness(1.3);
-  cursor: grabbing;
-}
-
-.point svg {
+#map-img {
   display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  user-select: none;
   pointer-events: none;
 }
 
-body.placing #viewport,
-body.placing #viewport * {
-  cursor: crosshair !important;
+#overlay {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
 }
 
-body.placing #viewport.grabbing {
-  cursor: crosshair !important;
+#overlay .hotspot {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+  cursor: pointer;
+  pointer-events: all;
+  transition: fill 0.2s, stroke 0.2s;
 }
 
-/* Большая панель информации */
+#overlay .hotspot:hover {
+  fill: rgba(108, 204, 255, 0.15);
+  stroke: rgba(108, 204, 255, 0.7);
+}
+
+/* Панель информации */
 #info-panel {
   position: fixed;
   right: 20px;
   top: 20px;
-  width: 480px;
+  width: 460px;
   max-height: calc(100vh - 40px);
   background: rgba(15, 15, 35, 0.97);
   border: 1px solid #3a3a6a;
@@ -150,7 +102,6 @@ body.placing #viewport.grabbing {
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
-  margin-top: 0;
 }
 
 .info-tab:hover { background: #2a2a5a; }
@@ -179,126 +130,6 @@ body.placing #viewport.grabbing {
   border-radius: 8px;
   border: 1px solid #3a3a6a;
   cursor: pointer;
-  transition: transform 0.2s;
 }
 
 #info-photos img:hover { transform: scale(1.05); }
-
-/* Кнопка редактора */
-#editor-toggle {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  z-index: 200;
-  padding: 10px 16px;
-  background: #2a2a5a;
-  color: #8cf;
-  border: 1px solid #3a3a6a;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-#editor-toggle:hover { background: #3a3a7a; }
-
-/* Панель редактора */
-#editor-panel {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 360px;
-  height: 100vh;
-  background: rgba(15, 15, 35, 0.98);
-  border-right: 1px solid #3a3a6a;
-  padding: 16px;
-  overflow-y: auto;
-  z-index: 150;
-  display: none;
-}
-
-#editor-panel h2 { font-size: 18px; margin-bottom: 12px; color: #8cf; }
-#editor-panel h3 { font-size: 14px; margin: 12px 0 8px; color: #aac; }
-
-.editor-section {
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #2a2a4a;
-}
-
-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: #aac;
-}
-
-input[type="text"],
-input[type="number"],
-input[type="color"],
-textarea,
-select {
-  width: 100%;
-  margin-top: 4px;
-  padding: 6px;
-  background: #1a1a3a;
-  border: 1px solid #3a3a6a;
-  border-radius: 6px;
-  color: #e0e0ff;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-input[type="color"] {
-  height: 36px;
-  padding: 2px;
-  cursor: pointer;
-}
-
-input[type="file"] {
-  margin-top: 4px;
-  font-size: 12px;
-  color: #aac;
-}
-
-button {
-  padding: 8px 12px;
-  background: #2a2a5a;
-  color: #8cf;
-  border: 1px solid #3a3a6a;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-  margin-top: 4px;
-}
-
-button:hover { background: #3a3a7a; }
-
-#point-list, #connection-list { margin-bottom: 8px; }
-
-.point-item, .connection-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-  background: #1a1a3a;
-  border: 1px solid #2a2a4a;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.point-item:hover, .connection-item:hover { background: #2a2a5a; }
-.point-item.active { border-color: #8cf; background: #2a2a5a; }
-
-.point-item .del, .connection-item .del {
-  color: #f66;
-  background: none;
-  border: none;
-  font-size: 14px;
-  padding: 0 4px;
-  margin: 0;
-}
-
-.form-buttons { display: flex; gap: 8px; margin-top: 10px; }
-#delete-point { color: #f66; }
