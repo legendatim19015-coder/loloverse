@@ -1,0 +1,189 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  overflow: hidden;
+  background: #0b0b1a;
+  font-family: Arial, sans-serif;
+  color: #e0e0ff;
+}
+
+#viewport {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  cursor: grab;
+  position: relative;
+}
+
+#viewport.grabbing { cursor: grabbing; }
+
+#map {
+  position: absolute;
+  top: 0; left: 0;
+  width: 3000px;
+  height: 2000px;
+  background: radial-gradient(circle at 50% 50%, #1a1a3a, #050510);
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.point {
+  position: absolute;
+  cursor: pointer;
+  transition: filter 0.2s;
+  user-select: none;
+}
+
+.point:hover {
+  filter: drop-shadow(0 0 12px #6cf) brightness(1.15);
+}
+
+.point.selected {
+  filter: drop-shadow(0 0 16px #ff0) brightness(1.2);
+}
+
+.point svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Панель информации */
+#info-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 320px;
+  background: rgba(20, 20, 40, 0.95);
+  border: 1px solid #3a3a6a;
+  border-radius: 12px;
+  padding: 16px;
+  display: none;
+  z-index: 100;
+  box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+}
+
+#info-panel h2 { font-size: 18px; margin-bottom: 8px; color: #8cf; }
+#info-panel p { font-size: 14px; line-height: 1.5; }
+
+#info-close {
+  position: absolute;
+  top: 8px; right: 10px;
+  background: none;
+  border: none;
+  color: #8cf;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* Кнопка редактора */
+#editor-toggle {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 200;
+  padding: 10px 16px;
+  background: #2a2a5a;
+  color: #8cf;
+  border: 1px solid #3a3a6a;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+#editor-toggle:hover { background: #3a3a7a; }
+
+/* Панель редактора */
+#editor-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 100vh;
+  background: rgba(15, 15, 35, 0.98);
+  border-right: 1px solid #3a3a6a;
+  padding: 16px;
+  overflow-y: auto;
+  z-index: 150;
+  display: none;
+}
+
+#editor-panel h2 { font-size: 18px; margin-bottom: 12px; color: #8cf; }
+#editor-panel h3 { font-size: 14px; margin: 12px 0 8px; color: #aac; }
+
+.editor-section {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2a2a4a;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #aac;
+}
+
+input[type="text"],
+input[type="number"],
+textarea {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px;
+  background: #1a1a3a;
+  border: 1px solid #3a3a6a;
+  border-radius: 6px;
+  color: #e0e0ff;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+input[type="file"] {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #aac;
+}
+
+button {
+  padding: 8px 12px;
+  background: #2a2a5a;
+  color: #8cf;
+  border: 1px solid #3a3a6a;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+button:hover { background: #3a3a7a; }
+
+#point-list { margin-bottom: 8px; }
+
+.point-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  background: #1a1a3a;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.point-item:hover { background: #2a2a5a; }
+.point-item.active { border-color: #8cf; background: #2a2a5a; }
+
+.point-item .del {
+  color: #f66;
+  background: none;
+  border: none;
+  font-size: 14px;
+  padding: 0 4px;
+  margin: 0;
+}
+
+.form-buttons { display: flex; gap: 8px; margin-top: 10px; }
+#delete-point { color: #f66; }
