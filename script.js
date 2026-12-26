@@ -15,6 +15,9 @@ const DEFAULT_POINTS = [
     w: 180, h: 180,
     title: "Лололошка",
     desc: "Главный герой вселенной.",
+    plot: "Сюжет этого мира...",
+    characters: "Персонажи этого мира...",
+    photos: [],
     shape: FALLBACK_SHAPE
   }
 ];
@@ -25,8 +28,8 @@ let points = loadPoints();
 let connections = loadConnections();
 let selectedId = null;
 let editorOpen = false;
-let placingPointId = null; // мир, который ждёт клика по карте
-let dragPointId = null;    // мир, который сейчас перетаскивают
+let placingPointId = null;
+let dragPointId = null;
 let dragOffsetX = 0, dragOffsetY = 0;
 let dragMoved = false;
 
@@ -37,6 +40,9 @@ const connectionsLayer = document.getElementById("connections-layer");
 const infoPanel = document.getElementById("info-panel");
 const infoTitle = document.getElementById("info-title");
 const infoDesc = document.getElementById("info-desc");
+const infoPlot = document.getElementById("info-plot");
+const infoChars = document.getElementById("info-chars");
+const infoPhotos = document.getElementById("info-photos");
 const infoClose = document.getElementById("info-close");
 
 // === ЗАГРУЗКА / СОХРАНЕНИЕ ===
@@ -51,7 +57,10 @@ function loadPoints() {
           shape: p.shape || FALLBACK_SHAPE,
           w: p.w || 160,
           h: p.h || 160,
-          img: p.img || FALLBACK_IMG
+          img: p.img || FALLBACK_IMG,
+          plot: p.plot || "",
+          characters: p.characters || "",
+          photos: Array.isArray(p.photos) ? p.photos : []
         }));
       }
     } catch (e) {}
@@ -87,12 +96,14 @@ function renderConnections() {
     const y1 = from.y + from.h / 2;
     const x2 = to.x + to.w / 2;
     const y2 = to.y + to.h / 2;
+    const color = c.color || "#66ccff";
 
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
     line.setAttribute("x1", x1);
     line.setAttribute("y1", y1);
     line.setAttribute("x2", x2);
     line.setAttribute("y2", y2);
+    line.setAttribute("stroke", color);
     line.setAttribute("stroke-width", c.width || 2);
     connectionsLayer.appendChild(line);
 
@@ -102,6 +113,7 @@ function renderConnections() {
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       text.setAttribute("x", mx);
       text.setAttribute("y", my - 14);
+      text.setAttribute("fill", color);
       text.textContent = c.label;
       connectionsLayer.appendChild(text);
     }
@@ -136,13 +148,10 @@ function renderPoints() {
       </svg>
     `;
 
-    // Перетаскивание и клик через pointer-события
     el.addEventListener("pointerdown", (e) => {
       if (!editorOpen) return;
       e.stopPropagation();
-      // Если активен режим «Переместить кликом» — не начинаем drag
       if (placingPointId) return;
-
       selectPoint(p.id);
       startDragPoint(e, p.id);
     });
@@ -153,8 +162,6 @@ function renderPoints() {
         showInfo(p);
         return;
       }
-      // Клик без движения: просто выбираем (уже выбрано в pointerdown)
-      // Если был режим перемещения — сбрасываем
       if (placingPointId) {
         placingPointId = null;
         document.body.classList.remove("placing");
@@ -165,11 +172,47 @@ function renderPoints() {
   });
 }
 
+// === ПАНЕЛЬ ИНФОРМАЦИИ ===
 function showInfo(p) {
-  infoTitle.textContent = p.title;
-  infoDesc.textContent = p.desc;
+  infoTitle.textContent = p.title || "Без названия";
+  infoDesc.textContent = p.desc || "—";
+  infoPlot.textContent = p.plot || "—";
+  infoChars.textContent = p.characters || "—";
+
+  infoPhotos.innerHTML = "";
+  const photos = Array.isArray(p.photos) ? p.photos : [];
+  if (photos.length === 0) {
+    infoPhotos.innerHTML = `<p style="color:#888;">Нет фото</p>`;
+  } else {
+    photos.forEach(src => {
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = p.title || "";
+      img.addEventListener("click", () => window.open(src, "_blank"));
+      infoPhotos.appendChild(img);
+    });
+  }
+
+  document.querySelectorAll(".info-tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".info-tab-content").forEach(t => t.classList.remove("active"));
+  const descTab = document.querySelector(".info-tab[data-tab='desc']");
+  if (descTab) descTab.classList.add("active");
+  const descContent = document.getElementById("tab-desc");
+  if (descContent) descContent.classList.add("active");
+
   infoPanel.style.display = "block";
 }
+
+// Вкладки
+document.querySelectorAll(".info-tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".info-tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".info-tab-content").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    const target = document.getElementById("tab-" + tab.dataset.tab);
+    if (target) target.classList.add("active");
+  });
+});
 
 infoClose.addEventListener("click", () => {
   infoPanel.style.display = "none";
@@ -274,7 +317,7 @@ let wasPanning = false;
 
 viewport.addEventListener("click", (e) => {
   const wasPan = wasPanning;
-  wasPanning = false; // сбрасываем всегда
+  wasPanning = false;
   if (wasPan) return;
   if (e.target.closest(".point")) return;
   if (placingPointId) {
@@ -293,7 +336,7 @@ function applyTransform() {
 
 viewport.addEventListener("mousedown", (e) => {
   if (e.target.closest(".point")) return;
-  if (placingPointId) return; // в режиме перемещения панорамирование отключено
+  if (placingPointId) return;
   isPanning = true;
   panMoved = false;
   viewport.classList.add("grabbing");
@@ -344,8 +387,11 @@ const addPointBtn = document.getElementById("add-point");
 
 const fTitle = document.getElementById("f-title");
 const fDesc = document.getElementById("f-desc");
+const fPlot = document.getElementById("f-plot");
+const fChars = document.getElementById("f-chars");
 const fImg = document.getElementById("f-img");
 const fFile = document.getElementById("f-file");
+const fPhotos = document.getElementById("f-photos");
 const fW = document.getElementById("f-w");
 const fH = document.getElementById("f-h");
 const fX = document.getElementById("f-x");
@@ -359,6 +405,7 @@ const cFrom = document.getElementById("c-from");
 const cTo = document.getElementById("c-to");
 const cLabel = document.getElementById("c-label");
 const cWidth = document.getElementById("c-width");
+const cColor = document.getElementById("c-color");
 const addConnectionBtn = document.getElementById("add-connection");
 
 editorToggle.addEventListener("click", () => {
@@ -404,7 +451,7 @@ function renderConnectionList() {
     if (!from || !to) return;
     const item = document.createElement("div");
     item.className = "connection-item";
-    item.innerHTML = `<span>${from.title || "?"} → ${to.title || "?"}${c.label ? " (" + c.label + ")" : ""}</span>
+    item.innerHTML = `<span style="color:${c.color || "#66ccff"}">${from.title || "?"} → ${to.title || "?"}${c.label ? " (" + c.label + ")" : ""}</span>
       <button class="del" data-del="${c.id}">✕</button>`;
     item.querySelector(".del").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -437,9 +484,12 @@ function selectPoint(id) {
   const p = points.find(x => x.id === id);
   if (!p) return;
 
-  fTitle.value = p.title;
-  fDesc.value = p.desc;
-  fImg.value = p.img;
+  fTitle.value = p.title || "";
+  fDesc.value = p.desc || "";
+  fPlot.value = p.plot || "";
+  fChars.value = p.characters || "";
+  fImg.value = p.img || "";
+  fPhotos.value = (p.photos || []).join("\n");
   fW.value = p.w;
   fH.value = p.h;
   fX.value = p.x;
@@ -466,6 +516,9 @@ addPointBtn.addEventListener("click", () => {
     w: 160, h: 160,
     title: "Новый мир",
     desc: "Описание...",
+    plot: "",
+    characters: "",
+    photos: [],
     shape: FALLBACK_SHAPE
   };
   points.push(newPoint);
@@ -482,7 +535,10 @@ savePointBtn.addEventListener("click", () => {
 
   p.title = fTitle.value;
   p.desc = fDesc.value;
+  p.plot = fPlot.value;
+  p.characters = fChars.value;
   p.img = fImg.value || FALLBACK_IMG;
+  p.photos = fPhotos.value.split("\n").map(s => s.trim()).filter(Boolean);
   p.w = Number(fW.value) || 160;
   p.h = Number(fH.value) || 160;
   p.x = Number(fX.value) || 0;
@@ -542,7 +598,8 @@ addConnectionBtn.addEventListener("click", () => {
     from,
     to,
     label: cLabel.value,
-    width: Math.min(Math.max(Number(cWidth.value) || 2, 1), 10)
+    width: Math.min(Math.max(Number(cWidth.value) || 2, 1), 10),
+    color: cColor.value || "#66ccff"
   });
 
   cLabel.value = "";
@@ -588,11 +645,20 @@ document.getElementById("import-file").addEventListener("change", (e) => {
           shape: p.shape || FALLBACK_SHAPE,
           w: p.w || 160,
           h: p.h || 160,
-          img: p.img || FALLBACK_IMG
+          img: p.img || FALLBACK_IMG,
+          plot: p.plot || "",
+          characters: p.characters || "",
+          photos: Array.isArray(p.photos) ? p.photos : []
         }));
         const ids = new Set(points.map(p => p.id));
         connections = (Array.isArray(data.connections) ? data.connections : [])
-          .filter(c => ids.has(c.from) && ids.has(c.to));
+          .filter(c => ids.has(c.from) && ids.has(c.to))
+          .map(c => ({
+            ...c,
+            id: c.id || ("conn-" + Math.random().toString(36).slice(2)),
+            color: c.color || "#66ccff",
+            width: c.width || 2
+          }));
         saveAll();
         renderAll();
         renderPointList();
