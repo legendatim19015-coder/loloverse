@@ -77,11 +77,6 @@ body {
   filter: drop-shadow(0 0 16px #ff0) brightness(1.2);
 }
 
-.point.dragging {
-  filter: drop-shadow(0 0 18px #ff0) brightness(1.3);
-  cursor: grabbing;
-}
-
 .point svg {
   display: block;
   width: 100%;
@@ -89,6 +84,9 @@ body {
   overflow: visible;
   pointer-events: none;
 }
+
+body.placing .point { cursor: crosshair; }
+body.placing #viewport { cursor: crosshair; }
 
 /* Панель информации */
 #info-panel {
