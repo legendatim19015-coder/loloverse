@@ -13,10 +13,32 @@
     </div>
   </div>
 
+  <!-- Большая панель информации о мире -->
   <div id="info-panel">
-    <h2 id="info-title"></h2>
-    <p id="info-desc"></p>
     <button id="info-close">✕</button>
+    <h2 id="info-title"></h2>
+
+    <div class="info-tabs">
+      <button class="info-tab active" data-tab="desc">Описание</button>
+      <button class="info-tab" data-tab="plot">Сюжет</button>
+      <button class="info-tab" data-tab="chars">Персонажи</button>
+      <button class="info-tab" data-tab="photos">Фото</button>
+    </div>
+
+    <div class="info-content">
+      <div class="info-tab-content active" id="tab-desc">
+        <p id="info-desc"></p>
+      </div>
+      <div class="info-tab-content" id="tab-plot">
+        <p id="info-plot"></p>
+      </div>
+      <div class="info-tab-content" id="tab-chars">
+        <p id="info-chars"></p>
+      </div>
+      <div class="info-tab-content" id="tab-photos">
+        <div id="info-photos"></div>
+      </div>
+    </div>
   </div>
 
   <button id="editor-toggle">✎ Редактор</button>
@@ -33,10 +55,15 @@
     <div class="editor-section" id="point-form" style="display:none;">
       <h3>Настройки мира</h3>
       <label>Название <input type="text" id="f-title"></label>
-      <label>Описание <textarea id="f-desc" rows="3"></textarea></label>
-      <label>Картинка (URL или файл)
+      <label>Краткое описание <textarea id="f-desc" rows="2"></textarea></label>
+      <label>Сюжет <textarea id="f-plot" rows="3"></textarea></label>
+      <label>Персонажи <textarea id="f-chars" rows="3"></textarea></label>
+      <label>Главная картинка (URL или файл)
         <input type="text" id="f-img" placeholder="img/...">
         <input type="file" id="f-file" accept="image/*">
+      </label>
+      <label>Фото (каждое с новой строки — URL)
+        <textarea id="f-photos" rows="3" placeholder="https://...&#10;img/photo1.jpg"></textarea>
       </label>
       <label>Ширина <input type="number" id="f-w"></label>
       <label>Высота <input type="number" id="f-h"></label>
@@ -63,6 +90,9 @@
       </label>
       <label>Жирность (1–10)
         <input type="number" id="c-width" min="1" max="10" value="2">
+      </label>
+      <label>Цвет
+        <input type="color" id="c-color" value="#66ccff">
       </label>
       <button id="add-connection">+ Добавить связь</button>
     </div>
