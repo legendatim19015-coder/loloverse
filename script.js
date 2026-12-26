@@ -16,7 +16,6 @@ const DEFAULT_CONNECTIONS = [];
 let points = loadPoints();
 let connections = loadConnections();
 let selectedId = null;
-let selectedConnectionId = null;
 let editorOpen = false;
 
 const map = document.getElementById("map");
@@ -59,7 +58,6 @@ function renderConnections() {
     const to = points.find(p => p.id === c.to);
     if (!from || !to) return;
 
-    // Центры точек
     const x1 = from.x + from.w / 2;
     const y1 = from.y + from.h / 2;
     const x2 = to.x + to.w / 2;
@@ -73,7 +71,6 @@ function renderConnections() {
     line.setAttribute("stroke-width", c.width || 2);
     connectionsLayer.appendChild(line);
 
-    // Подпись по центру линии
     if (c.label) {
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
@@ -111,18 +108,17 @@ function renderPoints() {
       </svg>
     `;
 
-    // Клик — выбор или показ информации
-    el.addEventListener("mousedown", (e) => {
-      if (!editorOpen) return;
+    el.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
-      startDragPoint(e, p.id);
+      if (editorOpen) {
+        selectPoint(p.id);
+        startDragPoint(e, p.id);
+      }
     });
 
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (editorOpen) {
-        selectPoint(p.id);
-      } else {
+      if (!editorOpen) {
         showInfo(p);
       }
     });
@@ -141,7 +137,7 @@ infoClose.addEventListener("click", () => {
   infoPanel.style.display = "none";
 });
 
-// === ПЕРЕТАСКИВАНИЕ ТОЧЕК (в редакторе) ===
+// === ПЕРЕТАСКИВАНИЕ ТОЧЕК ===
 let dragPointId = null;
 let dragOffsetX = 0, dragOffsetY = 0;
 let dragMoved = false;
@@ -153,7 +149,6 @@ function startDragPoint(e, id) {
   dragPointId = id;
   dragMoved = false;
 
-  // Переводим координаты курсора в координаты карты (с учётом зума и сдвига)
   const mapRect = map.getBoundingClientRect();
   const mouseMapX = (e.clientX - mapRect.left) / scale;
   const mouseMapY = (e.clientY - mapRect.top) / scale;
@@ -161,8 +156,14 @@ function startDragPoint(e, id) {
   dragOffsetX = mouseMapX - p.x;
   dragOffsetY = mouseMapY - p.y;
 
-  document.addEventListener("mousemove", onDragPointMove);
-  document.addEventListener("mouseup", onDragPointUp);
+  const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
+  if (el) {
+    el.classList.add("dragging");
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  document.addEventListener("pointermove", onDragPointMove);
+  document.addEventListener("pointerup", onDragPointUp);
 }
 
 function onDragPointMove(e) {
@@ -178,7 +179,6 @@ function onDragPointMove(e) {
   p.y = Math.round(mouseMapY - dragOffsetY);
   dragMoved = true;
 
-  // Перерисовываем точки и связи
   const el = pointsLayer.querySelector(`[data-id="${p.id}"]`);
   if (el) {
     el.style.left = p.x + "px";
@@ -186,20 +186,25 @@ function onDragPointMove(e) {
   }
   renderConnections();
 
-  // Обновляем поля формы, если выбрана
   if (selectedId === p.id) {
-    document.getElementById("f-x").value = p.x;
-    document.getElementById("f-y").value = p.y;
+    const fx = document.getElementById("f-x");
+    const fy = document.getElementById("f-y");
+    if (fx) fx.value = p.x;
+    if (fy) fy.value = p.y;
   }
 }
 
 function onDragPointUp() {
+  if (dragPointId) {
+    const el = pointsLayer.querySelector(`[data-id="${dragPointId}"]`);
+    if (el) el.classList.remove("dragging");
+  }
   if (dragPointId && dragMoved) {
     saveAll();
   }
   dragPointId = null;
-  document.removeEventListener("mousemove", onDragPointMove);
-  document.removeEventListener("mouseup", onDragPointUp);
+  document.removeEventListener("pointermove", onDragPointMove);
+  document.removeEventListener("pointerup", onDragPointUp);
 }
 
 // === ЗУМ И ПЕРЕТАСКИВАНИЕ КАРТЫ ===
@@ -261,6 +266,8 @@ const fImg = document.getElementById("f-img");
 const fFile = document.getElementById("f-file");
 const fW = document.getElementById("f-w");
 const fH = document.getElementById("f-h");
+const fX = document.getElementById("f-x");
+const fY = document.getElementById("f-y");
 const fShape = document.getElementById("f-shape");
 const savePointBtn = document.getElementById("save-point");
 const deletePointBtn = document.getElementById("delete-point");
@@ -347,6 +354,8 @@ function selectPoint(id) {
   fImg.value = p.img;
   fW.value = p.w;
   fH.value = p.h;
+  fX.value = p.x;
+  fY.value = p.y;
   fShape.value = p.shape;
 
   pointForm.style.display = "block";
@@ -382,6 +391,8 @@ savePointBtn.addEventListener("click", () => {
   p.img = fImg.value;
   p.w = Number(fW.value);
   p.h = Number(fH.value);
+  p.x = Number(fX.value);
+  p.y = Number(fY.value);
   p.shape = fShape.value;
 
   saveAll();
